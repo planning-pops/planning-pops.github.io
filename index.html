@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mon Planning ADE - Polytech</title>
+    
+    <script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js'></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ical.js/1.5.0/ical.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        :root {
+            --ade-blue-header: #6488a5;
+            --ade-sidebar-bg: #4f7b9e;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            margin: 0; padding: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            flex-direction: column;
+        }
+
+        /* --- Header Mobile --- */
+        #mobile-header {
+            display: none;
+            background-color: var(--ade-blue-header);
+            color: white;
+            padding: 10px 15px;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            z-index: 2000;
+        }
+
+        /* --- Sidebar --- */
+        #sidebar {
+            width: 320px;
+            background-color: var(--ade-sidebar-bg);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #ccc;
+            transition: transform 0.3s ease;
+            z-index: 1500;
+            height: 100%;
+        }
+
+        .sidebar-header {
+            padding: 15px;
+            background: rgba(0,0,0,0.1);
+            font-weight: bold;
+            font-size: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .input-group {
+            padding: 15px;
+            background: white;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            position: relative; 
+        }
+
+        .input-group label {
+            font-size: 11px;
+            font-weight: bold;
+            color: #666;
+            text-transform: uppercase;
+            margin-bottom: -5px;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        #search-input {
+            border-left: 3px solid var(--ade-blue-header);
+        }
+
+        /* --- Autocomplete Custom Style --- */
+        #suggestions-box {
+            position: absolute;
+            top: 75px; 
+            left: 15px;
+            right: 15px;
+            background: white;
+            border: 1px solid #ccc;
+            border-top: none;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 2000;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            display: none;
+            border-radius: 0 0 4px 4px;
+        }
+
+        .suggestion-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            font-size: 13px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .suggestion-item:hover {
+            background-color: #f0f4f8;
+        }
+
+        .suggestion-type {
+            font-size: 10px;
+            color: #888;
+            background: #eee;
+            padding: 2px 5px;
+            border-radius: 3px;
+        }
+
+        .btn-load {
+            width: 100%;
+            padding: 12px;
+            cursor: pointer;
+            background: var(--ade-blue-header);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 14px;
+            margin-top: 5px;
+            transition: background 0.2s;
+        }
+        .btn-load:hover { background: #537591; }
+
+        .saved-list-container {
+            flex-grow: 1;
+            overflow-y: auto;
+            background-color: #f4f7f9;
+        }
+        
+        .saved-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid #e1e4e8;
+            background: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            color: #333;
+        }
+        .saved-item:hover { background-color: #eef6fc; }
+        .item-name { font-weight: 600; font-size: 13px; }
+        .item-desc { font-size: 11px; color: #888; }
+
+        /* --- Main Content --- */
+        #main-wrapper {
+            display: flex;
+            flex-grow: 1;
+            height: 100%;
+            position: relative;
+        }
+
+        #calendar-container {
+            flex-grow: 1;
+            position: relative;
+        }
+
+        /* --- Événements --- */
+        .fc-event {
+            border: none;
+            border-radius: 3px;
+            font-size: 11px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+            cursor: pointer;
+            transition: transform 0.1s;
+            margin-bottom: 2px !important;
+        }
+        .fc-event:hover { transform: scale(1.02); z-index: 10; }
+        
+        .event-content {
+            padding: 3px 5px;
+            display: flex;
+            flex-direction: column;
+            line-height: 1.3;
+            height: 100%;
+            color: #222; 
+            overflow: hidden;
+            /* Pour que le texte soit lisible sur le fond coloré */
+            white-space: normal; 
+        }
+        
+        .event-title { font-weight: 700; font-size: 11px; margin-bottom: 2px; }
+        .event-type { font-weight: bold; font-size: 10px; color: #d63384; text-transform: uppercase; }
+        .event-prof { font-style: italic; font-weight: 600; margin-top: 2px; }
+
+        /* --- Modal Détails --- */
+        #details-modal {
+            display: none; position: fixed; z-index: 4000;
+            left: 0; top: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            align-items: center; justify-content: center;
+        }
+        .modal-content {
+            background-color: white; padding: 20px; border-radius: 8px;
+            width: 90%; max-width: 400px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            position: relative;
+            animation: fadeIn 0.2s ease-out;
+        }
+        @keyframes fadeIn { from {opacity:0; transform:translateY(10px);} to {opacity:1; transform:translateY(0);} }
+        .modal-header { font-size: 18px; font-weight: bold; margin-bottom: 15px; color: var(--ade-blue-header); border-bottom: 2px solid #eee; padding-bottom: 10px;}
+        .modal-row { margin-bottom: 10px; font-size: 14px; }
+        .modal-label { font-weight: bold; color: #555; display: inline-block; width: 70px; }
+        .close-modal { position: absolute; top: 15px; right: 20px; font-size: 20px; cursor: pointer; color: #aaa; }
+
+        /* --- Responsive --- */
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            #mobile-header { display: flex; }
+            #main-wrapper { flex-direction: column; }
+            #sidebar {
+                position: absolute; top: 0; left: 0; height: 100%; width: 85%;
+                transform: translateX(-100%);
+                box-shadow: 4px 0 15px rgba(0,0,0,0.2);
+            }
+            #sidebar.open { transform: translateX(0); }
+            #overlay {
+                position: absolute; top:0; left:0; width:100%; height:100%;
+                background: rgba(0,0,0,0.6); z-index: 1400; display: none;
+            }
+            #overlay.visible { display: block; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="mobile-header">
+    <div style="font-weight:bold;">Planning Polytech</div>
+    <i class="fas fa-bars fa-lg" onclick="toggleSidebar()"></i>
+</div>
+
+<div id="main-wrapper">
+    <div id="overlay" onclick="toggleSidebar()"></div>
+
+    <div id="sidebar">
+        <div class="sidebar-header">
+            <span>AJOUTER UN EMPLOI DU TEMPS</span>
+            <i class="fas fa-times" onclick="toggleSidebar()" style="cursor:pointer;"></i>
+        </div>
+        <div class="input-group">
+            <label>Rechercher (Groupe ou Étudiant)</label>
+            <input type="text" id="search-input" placeholder="Commencez à écrire..." autocomplete="off">
+            <div id="suggestions-box"></div>
+
+            <label>Nom d'affichage (Optionnel)</label>
+            <input type="text" id="calendar-name" placeholder="Ex: Mon Planning">
+            
+            <button class="btn-load" onclick="handleSearchAndLoad()">CHARGER</button>
+        </div>
+        <div class="sidebar-header" style="background: rgba(0,0,0,0.2); margin-top:0;">MES CALENDRIERS</div>
+        <div class="saved-list-container" id="saved-list"></div>
+    </div>
+
+    <div id="calendar-container">
+        <div id="loading" style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(255,255,255,0.9); z-index:3000; flex-direction:column; justify-content:center; align-items:center;">
+            <i class="fas fa-spinner fa-spin fa-2x" style="color:var(--ade-blue-header)"></i><br><span style="margin-top:10px; color:#555">Chargement...</span>
+        </div>
+        <div id="calendar"></div>
+    </div>
+</div>
+
+<div id="details-modal" onclick="closeModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <span class="close-modal" onclick="closeModal()">&times;</span>
+        <div class="modal-header" id="m-title">Titre</div>
+        <div class="modal-row"><span class="modal-label">Horaire:</span> <span id="m-time"></span></div>
+        <div class="modal-row"><span class="modal-label">Salle:</span> <span id="m-location"></span></div>
+        <div class="modal-row"><span class="modal-label">Prof:</span> <span id="m-prof"></span></div>
+        <div class="modal-row"><span class="modal-label">Info:</span> <span id="m-desc"></span></div>
+        <div class="modal-row" style="margin-top:15px; font-size:12px; color:#888;">Type: <span id="m-type"></span></div>
+    </div>
+</div>
+
+<script>
+    let flatList = [];
+    let savedCalendars = JSON.parse(localStorage.getItem('ade_calendars')) || [];
+    let calendar;
+    let selectedResource = null;
+
+    document.addEventListener('DOMContentLoaded', function() {
+        initCalendar();
+        renderSavedList();
+        loadAdeData();
+        setupCustomSearch(); 
+
+        if (window.innerWidth <= 768) toggleSidebar(true);
+    });
+
+    async function loadAdeData() {
+        try {
+            const response = await fetch('./output.json');
+            if (!response.ok) throw new Error("Impossible de charger output.json");
+            const data = await response.json();
+            
+            flatList = flattenAdeData(data);
+            console.log("Données chargées: " + flatList.length + " entrées.");
+        } catch (e) {
+            console.error(e);
+            alert("Erreur: Impossible de lire le fichier output.json. Utilisez un serveur local.");
+        }
+    }
+
+    // --- LOGIQUE DE RECHERCHE CUSTOM ---
+    function setupCustomSearch() {
+        const input = document.getElementById('search-input');
+        const box = document.getElementById('suggestions-box');
+
+        input.addEventListener('input', function() {
+            const query = normalizeString(this.value);
+            box.innerHTML = '';
+            selectedResource = null; 
+
+            if (query.length < 2) {
+                box.style.display = 'none';
+                return;
+            }
+
+            const matches = flatList.filter(item => normalizeString(item.name).includes(query)).slice(0, 20);
+
+            if (matches.length > 0) {
+                matches.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'suggestion-item';
+                    div.innerHTML = `<span>${item.name}</span> <span class="suggestion-type">${item.type}</span>`;
+                    div.onclick = () => selectItem(item);
+                    box.appendChild(div);
+                });
+                box.style.display = 'block';
+            } else {
+                box.style.display = 'none';
+            }
+        });
+
+        document.addEventListener('click', function(e) {
+            if (e.target !== input && e.target !== box) {
+                box.style.display = 'none';
+            }
+        });
+    }
+
+    function selectItem(item) {
+        document.getElementById('search-input').value = item.name;
+        document.getElementById('suggestions-box').style.display = 'none';
+        selectedResource = item;
+    }
+
+    function normalizeString(str) {
+        return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    }
+
+    function flattenAdeData(data) {
+        let results = [];
+        for (const key in data) {
+            if (key === "_id") continue; 
+            const value = data[key];
+            if (typeof value === "string") {
+                results.push({ name: value, id: key, type: "Étudiant" });
+            } else if (typeof value === "object") {
+                if (value._id && value._id !== "-1") {
+                    results.push({ name: key, id: value._id, type: "Groupe" });
+                }
+                results = results.concat(flattenAdeData(value));
+            }
+        }
+        return results;
+    }
+
+    function handleSearchAndLoad() {
+        const inputVal = document.getElementById('search-input').value.trim();
+        const calName = document.getElementById('calendar-name').value.trim() || inputVal;
+
+        if (!selectedResource) {
+            const exactMatch = flatList.find(i => i.name.toLowerCase() === inputVal.toLowerCase());
+            if(exactMatch) selectedResource = exactMatch;
+            else {
+                alert("Veuillez sélectionner une suggestion dans la liste.");
+                return;
+            }
+        }
+
+        const generatedUrl = generateAdeUrl(selectedResource.id);
+        saveCalendar(calName, generatedUrl, selectedResource.id);
+        loadCalendarFromUrl(generatedUrl);
+        
+        document.getElementById('search-input').value = "";
+        document.getElementById('calendar-name').value = "";
+        selectedResource = null;
+    }
+
+    function generateAdeUrl(resourceId) {
+        const projectId = 19;
+        const calType = "ical";
+        const today = new Date();
+        const currentYear = today.getFullYear();
+        const startYear = today.getMonth() < 7 ? currentYear - 1 : currentYear;
+        const firstDate = `${startYear}-09-01`;
+        const lastDate = `${startYear + 1}-08-31`;
+        return `https://ade-planning.polytech.universite-paris-saclay.fr/jsp/custom/modules/plannings/anonymous_cal.jsp?resources=${resourceId}&projectId=${projectId}&calType=${calType}&firstDate=${firstDate}&lastDate=${lastDate}`;
+    }
+
+    function stringToColor(str) {
+        let hash = 0;
+        for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
+        return `hsl(${Math.abs(hash) % 360}, 70%, 85%)`; 
+    }
+
+    function initCalendar() {
+        var calendarEl = document.getElementById('calendar');
+        calendar = new FullCalendar.Calendar(calendarEl, {
+            initialView: window.innerWidth <= 768 ? 'timeGridDay' : 'timeGridWeek',
+            locale: 'fr',
+            firstDay: 1, 
+            weekends: false, 
+            slotMinTime: '07:30:00',
+            slotMaxTime: '20:00:00',
+            allDaySlot: false,
+            expandRows: true,
+            
+            // --- CORRECTION 1: Format des en-têtes selon la vue ---
+            views: {
+                // Vue Semaine et Jour: Nom + Date (ex: Lundi 12/01)
+                timeGridWeek: {
+                    dayHeaderFormat: { weekday: 'long', day: 'numeric', month: 'numeric', omitCommas: true }
+                },
+                timeGridDay: {
+                    dayHeaderFormat: { weekday: 'long', day: 'numeric', month: 'numeric', omitCommas: true }
+                },
+                // Vue Mois: Seulement le nom du jour (ex: Lundi)
+                dayGridMonth: {
+                    dayHeaderFormat: { weekday: 'long' }
+                }
+            },
+
+            headerToolbar: {
+                left: 'prev,next today',
+                center: 'title',
+                right: 'dayGridMonth,timeGridWeek,timeGridDay' 
+            },
+            
+            height: '100%',
+            nowIndicator: true, 
+            
+            // --- CORRECTION 2: Force les blocs colorés en vue Mois ---
+            eventDisplay: 'block', 
+
+            eventContent: function(arg) {
+                let div = document.createElement('div');
+                div.className = 'event-content';
+                let typeHtml = arg.event.extendedProps.type ? 
+                    `<div class="event-type">${arg.event.extendedProps.type}</div>` : '';
+                div.innerHTML = `<div class="event-title">${arg.event.title}</div>${typeHtml}<div class="event-info">${arg.event.extendedProps.location}</div><div class="event-prof">${arg.event.extendedProps.prof}</div>`;
+                return { domNodes: [div] };
+            },
+            eventClick: function(info) { openModal(info.event); }
+        });
+        calendar.render();
+    }
+
+    function openModal(event) {
+        const options = { hour: '2-digit', minute: '2-digit' };
+        const timeStr = event.start.toLocaleTimeString([], options) + ' - ' + event.end.toLocaleTimeString([], options);
+        document.getElementById('m-title').innerText = event.title;
+        document.getElementById('m-time').innerText = timeStr;
+        document.getElementById('m-location').innerText = event.extendedProps.location || 'Non spécifié';
+        document.getElementById('m-prof').innerText = event.extendedProps.prof || 'Inconnu';
+        document.getElementById('m-desc').innerText = event.extendedProps.groups || '';
+        document.getElementById('m-type').innerText = event.extendedProps.type || 'Standard';
+        document.getElementById('details-modal').style.display = 'flex';
+    }
+
+    function closeModal(e) { document.getElementById('details-modal').style.display = 'none'; }
+
+    function cleanDescription(desc) {
+        if (!desc) return { prof: '', groups: '' };
+
+        // 1. Nettoyage : harmonisation des retours à la ligne
+        let content = desc.replace(/\\n/g, '\n').replace(/\\,/g, ',');
+
+        // 2. DÉCOUPAGE AGRESSIF : On coupe dès qu'on voit une virgule OU un saut de ligne
+        // Le filter enlève les bouts vides
+        let parts = content.split(/[\n,]/).map(p => p.trim()).filter(p => p !== "");
+
+        let profs = [];
+        let groups = [];
+
+        parts.forEach(part => {
+            // --- FILTRAGE DES DÉCHETS ---
+            // On vire "Exporté le..."
+            if (part.includes("Exporté le")) return;
+            // On vire les IDs bizarres (ex: "1752234660966") : si c'est que des chiffres, poubelle.
+            if (/^\d+$/.test(part.replace(/\s/g, ''))) return;
+
+
+            // --- NETTOYAGE ---
+            // On enlève les petits IDs au début (ex: "1023 DUPONT" -> "DUPONT")
+            let text = part.replace(/^\d+\s+/, '');
+            
+            // Si après nettoyage il ne reste rien, on passe
+            if (text.length < 2) return;
+
+
+            // --- CLASSIFICATION RADICALE ---
+            
+            // Règle 1 : Si ça contient un CHIFFRE, c'est un Groupe/Salle/Info
+            // (Aucun prof ne s'appelle R2D2)
+            const hasDigit = /\d/.test(text);
+
+            // Règle 2 : Si ça contient des symboles de liaison (& ou +)
+            const hasSymbol = /[&+]/.test(text);
+
+            // Règle 3 : Les mots-clés techniques (au cas où il n'y ait pas de chiffre, ex: "CHIMIE")
+            const isKeyword = /\b(CM|TD|TP|COURS|PROJET|EXAMEN|FISE|FISA|PEIP|ELEC|INFO|MATE?|PHOT|AMPHI|SALLE|GROUPE|GR|APP)\b/i.test(text);
+
+            if (hasDigit || hasSymbol || isKeyword) {
+                groups.push(text);
+            } else {
+                // Si ça a survécu à tout ça, c'est un humain
+                profs.push(text);
+            }
+        });
+
+        return { 
+            prof: [...new Set(profs)].join(', '), 
+            groups: [...new Set(groups)].join(', ') 
+        };
+    }
+
+    async function loadCalendarFromUrl(url) {
+        document.getElementById('loading').style.display = 'flex';
+        if (window.innerWidth <= 768) toggleSidebar(false);
+
+        try {
+            const proxyUrl = 'https://corsproxy.io/?' + encodeURIComponent(url);
+            const response = await fetch(proxyUrl);
+            if (!response.ok) throw new Error("Erreur réseau");
+            const icsData = await response.text();
+            
+            const jcalData = ICAL.parse(icsData);
+            const comp = new ICAL.Component(jcalData);
+            const vevents = comp.getAllSubcomponents('vevent');
+
+            const events = vevents.map(vevent => {
+                const event = new ICAL.Event(vevent);
+                const summary = event.summary;
+                const description = event.description || "";
+                const durationHours = (event.endDate.toJSDate() - event.startDate.toJSDate()) / 36e5;
+                let type = (durationHours >= 3.5 && durationHours <= 4.5) ? 'TP' : '';
+                const { prof, groups } = cleanDescription(description);
+
+                return {
+                    title: summary,
+                    start: event.startDate.toString(),
+                    end: event.endDate.toString(),
+                    backgroundColor: stringToColor(summary),
+                    textColor: '#222',
+                    extendedProps: { location: event.location || "", prof: prof, groups: groups, type: type }
+                };
+            });
+
+            calendar.removeAllEvents();
+            calendar.addEventSource(events);
+            
+            calendar.today(); 
+
+        } catch (error) {
+            console.error(error);
+            alert("Erreur chargement : " + error.message);
+        } finally {
+            document.getElementById('loading').style.display = 'none';
+        }
+    }
+
+    function toggleSidebar(forceOpen = null) {
+        const sb = document.getElementById('sidebar');
+        const ov = document.getElementById('overlay');
+        const isOpen = sb.classList.contains('open');
+        if (forceOpen === true || (forceOpen === null && !isOpen)) {
+            sb.classList.add('open'); ov.classList.add('visible');
+        } else {
+            sb.classList.remove('open'); ov.classList.remove('visible');
+        }
+    }
+
+    function saveCalendar(name, url, id) {
+        if (!savedCalendars.find(c => c.name === name)) {
+            savedCalendars.push({ name, url, id });
+            localStorage.setItem('ade_calendars', JSON.stringify(savedCalendars));
+            renderSavedList();
+        }
+    }
+
+    function deleteCalendar(index, e) {
+        e.stopPropagation();
+        if(confirm("Supprimer ?")) {
+            savedCalendars.splice(index, 1);
+            localStorage.setItem('ade_calendars', JSON.stringify(savedCalendars));
+            renderSavedList();
+        }
+    }
+
+    function renderSavedList() {
+        const container = document.getElementById('saved-list');
+        container.innerHTML = '';
+        savedCalendars.forEach((cal, index) => {
+            const div = document.createElement('div');
+            div.className = 'saved-item';
+            div.onclick = () => loadCalendarFromUrl(cal.url);
+            let displayId = cal.id ? `ID: ${cal.id}` : "";
+            div.innerHTML = `<div><div class="item-name">${cal.name}</div><div class="item-desc">${displayId}</div></div><i class="fas fa-trash delete-btn" onclick="deleteCalendar(${index}, event)"></i>`;
+            container.appendChild(div);
+        });
+    }
+
+    window.addEventListener('resize', () => {
+        calendar.updateSize();
+        if (window.innerWidth > 768) toggleSidebar(false);
+    });
+</script>
+
+</body>
+</html>
